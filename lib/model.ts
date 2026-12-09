@@ -1,0 +1,140 @@
+/**
+ * Simulation model for the Faraday-cage Wi-Fi experiment.
+ *
+ * Question: how does the number of aluminium-foil layers (0–6) wrapped around a
+ * router antenna change the received signal strength (dBm) on a laptop 3 m away?
+ *
+ * The model is deliberately simple and ILLUSTRATIVE. Every coefficient below is
+ * editable from the "Model settings" drawer so students can explore how the
+ * shape of the curve depends on assumptions.
+ *
+ *   A(0) = 0
+ *   A(n) = A1 + (Amax − A1) · (1 − e^(−k · (n − 1)))     for n ≥ 1
+ *
+ *   received(n) = baseline − A(n) + N(0, σ²)   clamped to the noise floor
+ *
+ * A1   – loss added by the very first layer (closing the "cage" is the big step)
+ * Amax – the asymptotic loss once extra layers stop helping (leakage dominates)
+ * k    – how quickly additional layers approach Amax
+ */
+
+export type ModelParams = {
+  /** Received power with no foil at 3 m (dBm). */
+  baseline: number
+  /** Attenuation from the first layer (dB). */
+  a1: number
+  /** Asymptotic attenuation for many layers (dB). */
+  amax: number
+  /** Saturation rate per extra layer. */
+  k: number
+  /** Standard deviation of the measurement noise (dB). */
+  noiseStd: number
+  /** Receiver sensitivity floor (dBm). */
+  floor: number
+}
+
+export const DEFAULT_PARAMS: ModelParams = {
+  baseline: -45,
+  a1: 8,
+  amax: 20,
+  k: 0.45,
+  noiseStd: 1.5,
+  floor: -90,
+}
+
+export type PresetId = 'theory' | 'typical' | 'leaky'
+
+export const PRESETS: Record<PresetId, Pick<ModelParams, 'a1' | 'amax' | 'k'>> = {
+  theory: { a1: 18, amax: 30, k: 0.6 },
+  typical: { a1: DEFAULT_PARAMS.a1, amax: DEFAULT_PARAMS.amax, k: DEFAULT_PARAMS.k },
+  leaky: { a1: 4, amax: 12, k: 0.35 },
+}
+
+export const MAX_LAYERS = 6
+export const READINGS_PER_LAYER = 5
+export const LAYER_VALUES = Array.from({ length: MAX_LAYERS + 1 }, (_, i) => i)
+
+/** Range used to map dBm onto visual intensity. */
+export const DBM_STRONG = -30
+export const DBM_WEAK = -90
+
+export const round1 = (v: number) => Math.round(v * 10) / 10
+
+export function attenuation(layers: number, p: ModelParams): number {
+  if (layers <= 0) return 0
+  return p.a1 + (p.amax - p.a1) * (1 - Math.exp(-p.k * (layers - 1)))
+}
+
+/** Noise-free received signal for a given layer count. */
+export function expectedSignal(layers: number, p: ModelParams): number {
+  return Math.max(p.floor, p.baseline - attenuation(layers, p))
+}
+
+/** Standard normal sample (Box–Muller). */
+export function gaussian(): number {
+  let u = 0
+  let v = 0
+  while (u === 0) u = Math.random()
+  while (v === 0) v = Math.random()
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v)
+}
+
+/** One simulated reading, rounded to 0.1 dBm like a Wi-Fi analyser app. */
+export function sampleReading(layers: number, p: ModelParams, noise: boolean): number {
+  const n = noise ? gaussian() * p.noiseStd : 0
+  return round1(Math.max(p.floor, p.baseline - attenuation(layers, p) + n))
+}
+
+export function average(values: readonly number[]): number | null {
+  if (!values.length) return null
+  return values.reduce((s, v) => s + v, 0) / values.length
+}
+
+/** 0 (−90 dBm, barely there) … 1 (−30 dBm, excellent). */
+export function signalIntensity(dbm: number): number {
+  return Math.min(1, Math.max(0, (dbm - DBM_WEAK) / (DBM_STRONG - DBM_WEAK)))
+}
+
+export type SignalZone = 'ok' | 'warn' | 'bad'
+export function signalZone(dbm: number): SignalZone {
+  if (dbm >= -55) return 'ok'
+  if (dbm >= -70) return 'warn'
+  return 'bad'
+}
+
+/** Wi-Fi bars shown on the laptop screen. */
+export function signalBars(dbm: number): number {
+  if (dbm >= -55) return 4
+  if (dbm >= -65) return 3
+  if (dbm >= -75) return 2
+  if (dbm >= -85) return 1
+  return 0
+}
+
+/**
+ * Published real measurement used ONLY as a labelled reference overlay.
+ * 433 MHz continuous carrier, flat foil sheets, 30 cm indoor, TinySA Ultra receiver.
+ * Source: element14 RoadTest review "Foil Headwave Aluminium aTtenuator DevKit".
+ */
+export const REFERENCE_DATA: ReadonlyArray<{ layers: number; dbm: number }> = [
+  { layers: 0, dbm: -33.9 },
+  { layers: 1, dbm: -38.9 },
+  { layers: 5, dbm: -40.4 },
+  { layers: 10, dbm: -44.4 },
+  { layers: 15, dbm: -52.4 },
+  { layers: 20, dbm: -58.9 },
+  { layers: 24, dbm: -63.9 },
+]
+
+/** Typical building-material losses at 2.4 GHz (CWNA study guide). */
+export const BUILDING_LOSSES = [
+  { key: 'drywall', db: 3 },
+  { key: 'glass', db: 3 },
+  { key: 'woodDoor', db: 3 },
+  { key: 'brick', db: 12 },
+  { key: 'metalRack', db: 6 },
+] as const
+
+/** Physical constants used in the Learn tab. */
+export const SKIN_DEPTH_UM = 1.7
+export const FOIL_THICKNESS_UM = 16

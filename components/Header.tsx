@@ -1,0 +1,46 @@
+'use client'
+
+import { Languages } from 'lucide-react'
+import { useLab } from '@/lib/lab-store'
+import { Logo } from './Logo'
+
+export function Header() {
+  const { t, lang, setLang } = useLab()
+  return (
+    <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-line px-4 lg:h-12">
+      <div className="flex min-w-0 items-center gap-3">
+        <Logo size={28} wordmarkClassName="text-[14px] hidden min-[380px]:inline" />
+        <span className="hidden h-4 w-px bg-line md:block" aria-hidden />
+        <h1 className="hidden truncate text-[13px] text-muted md:block">{t.header.title}</h1>
+      </div>
+      <button
+        type="button"
+        onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}
+        aria-label={t.meta.switchLabel}
+        className="glass flex min-h-11 items-center gap-2 !rounded-xl px-3 text-[13px] font-medium text-text transition-transform active:scale-[0.97]"
+      >
+        <Languages className="size-4 text-cyan" aria-hidden />
+        <span className={lang === 'ar' ? 'font-[family-name:var(--font-inter)]' : 'font-[family-name:var(--font-cairo)]'}>
+          {t.meta.switchTo}
+        </span>
+      </button>
+    </header>
+  )
+}
+
+export function Footer({ className }: { className?: string }) {
+  const { t } = useLab()
+  return (
+    <footer className={className}>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[12px] text-muted">
+        <p className="flex items-center gap-1.5">
+          <span>{t.footer.built}</span>
+          <span dir="ltr" className="font-[family-name:var(--font-inter)] font-semibold tracking-[0.02em] text-text">
+            Abdelrahman Hesham
+          </span>
+        </p>
+        <p>{t.footer.note}</p>
+      </div>
+    </footer>
+  )
+}
