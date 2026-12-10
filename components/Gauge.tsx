@@ -1,7 +1,7 @@
 'use client'
 
 import { motion, useReducedMotion } from 'framer-motion'
-import { fmtSigned } from '@/lib/i18n'
+import { fmtSigned } from '@/lib/ar'
 
 const MIN = -90
 const MAX = -30
@@ -43,7 +43,7 @@ export function Gauge({ value, label, size = 'md', showValue = true }: GaugeProp
         aria-valuemin={MIN}
         aria-valuemax={MAX}
         aria-valuenow={Math.round(value * 10) / 10}
-        aria-label={label ?? 'Signal strength in dBm'}
+        aria-label={label ?? 'شدة الإشارة (dBm)'}
       >
         <path d={arc(MIN, MAX)} stroke="var(--surface-2)" strokeWidth={14} fill="none" strokeLinecap="round" />
         {ZONES.map((z) => (

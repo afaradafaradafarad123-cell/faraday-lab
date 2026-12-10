@@ -4,7 +4,7 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* ---- Design tokens (dark scientific theme) ---- */
+/* ---- Design tokens: night is the default (:root); day overrides live under html.light ---- */
 :root {
   --bg: #070b14;
   --surface: #0e1626;
@@ -41,8 +41,33 @@
   --radius: 1.25rem;
 }
 
+/* ---- Day theme (sunlit) ---- */
+html.light {
+  --bg: #f4f7fb;
+  --surface: #ffffff;
+  --surface-2: #eaf0f8;
+  --border: rgba(15, 23, 42, 0.12);
+  --text: #0b1220;
+  --muted: #51627a;
+  --cyan: #0891b2;
+  --violet: #6d28d9;
+  --ok: #059669;
+  --warn: #b45309;
+  --bad: #dc2626;
+  /* foil stays #C9D1DB in both themes */
+
+  --glass: rgba(255, 255, 255, 0.78);
+}
+
+html.dark {
+  color-scheme: dark;
+}
+html.light {
+  color-scheme: light;
+}
+
 @theme inline {
-  --font-sans: var(--font-inter), var(--font-cairo), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-cairo), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-arabic: var(--font-cairo), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
 
@@ -90,7 +115,6 @@
   }
   html {
     background: var(--bg);
-    color-scheme: dark;
     -webkit-tap-highlight-color: transparent;
     text-size-adjust: 100%;
   }
@@ -100,6 +124,16 @@
     font-family: var(--font-sans);
     overflow: hidden;
     overscroll-behavior: none;
+  }
+  /* Smooth day/night colour transitions (300 ms). */
+  body,
+  .glass,
+  .ambient-bg {
+    transition:
+      background-color 0.3s ease,
+      border-color 0.3s ease,
+      color 0.3s ease,
+      box-shadow 0.3s ease;
   }
   html[lang='ar'] body {
     font-family: var(--font-arabic);
@@ -126,6 +160,17 @@
   background-size: auto, auto, 32px 32px, 32px 32px, auto;
 }
 
+/* Day mode: softer glows (6% opacity) and a lighter grid. */
+html.light .ambient-bg {
+  background:
+    radial-gradient(60rem 40rem at 100% 0%, rgba(109, 40, 217, 0.06), transparent 60%),
+    radial-gradient(50rem 36rem at 0% 100%, rgba(8, 145, 178, 0.06), transparent 60%),
+    linear-gradient(rgba(15, 23, 42, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 23, 42, 0.03) 1px, transparent 1px),
+    var(--bg);
+  background-size: auto, auto, 32px 32px, 32px 32px, auto;
+}
+
 /* ---- Glass panel ---- */
 .glass {
   background: var(--glass);
@@ -136,6 +181,12 @@
   box-shadow:
     0 1px 0 rgba(255, 255, 255, 0.04) inset,
     0 20px 40px -24px rgba(0, 0, 0, 0.6);
+}
+
+html.light .glass {
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.7) inset,
+    0 20px 40px -24px rgba(15, 23, 42, 0.1);
 }
 
 .btn-primary {

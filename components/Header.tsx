@@ -1,11 +1,13 @@
 'use client'
 
-import { Languages } from 'lucide-react'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { Moon, Sun } from 'lucide-react'
 import { useLab } from '@/lib/lab-store'
 import { Logo } from './Logo'
 
 export function Header() {
-  const { t, lang, setLang } = useLab()
+  const { t, theme, toggleTheme } = useLab()
+  const reduce = useReducedMotion()
   return (
     <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-line px-4 lg:h-12">
       <div className="flex min-w-0 items-center gap-3">
@@ -15,14 +17,27 @@ export function Header() {
       </div>
       <button
         type="button"
-        onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}
-        aria-label={t.meta.switchLabel}
-        className="glass flex min-h-11 items-center gap-2 !rounded-xl px-3 text-[13px] font-medium text-text transition-transform active:scale-[0.97]"
+        onClick={toggleTheme}
+        aria-label={t.theme.toggle}
+        aria-pressed={theme === 'light'}
+        className="glass flex min-h-11 min-w-11 items-center justify-center !rounded-xl px-3 text-text transition-transform active:scale-[0.97]"
       >
-        <Languages className="size-4 text-cyan" aria-hidden />
-        <span className={lang === 'ar' ? 'font-[family-name:var(--font-inter)]' : 'font-[family-name:var(--font-cairo)]'}>
-          {t.meta.switchTo}
-        </span>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.span
+            key={theme}
+            initial={reduce ? false : { rotate: -90, opacity: 0, scale: 0.6 }}
+            animate={{ rotate: 0, opacity: 1, scale: 1 }}
+            exit={reduce ? { opacity: 0 } : { rotate: 90, opacity: 0, scale: 0.6 }}
+            transition={{ type: 'spring', stiffness: 400, damping: 26 }}
+            className="flex"
+          >
+            {theme === 'dark' ? (
+              <Sun className="size-5 text-warn" aria-hidden />
+            ) : (
+              <Moon className="size-5 text-violet" aria-hidden />
+            )}
+          </motion.span>
+        </AnimatePresence>
       </button>
     </header>
   )

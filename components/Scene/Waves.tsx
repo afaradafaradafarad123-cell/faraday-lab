@@ -6,17 +6,33 @@ import * as THREE from 'three'
 import { useLab } from '@/lib/lab-store'
 import { signalIntensity } from '@/lib/model'
 import { ANTENNA_MID, ANTENNA_TIP, LAPTOP_SCREEN } from './constants'
+import { themeAnim } from './theme-anim'
 
 const EMIT_INTERVAL = 0.8
 const SHELLS = 6
 const MAX_RADIUS = 3.1
 
 const DIM = new THREE.Color('#3b4a63')
+const DIM_DAY = new THREE.Color('#8fb4c9')
 const BRIGHT = new THREE.Color('#22D3EE')
+const BRIGHT_DAY = new THREE.Color('#0891B2')
+const RIPPLE_NIGHT = new THREE.Color('#a5f3fc')
+const RIPPLE_DAY = new THREE.Color('#0891B2')
+
+/** Switches a material between additive (night) and normal (day) blending. */
+function setBlending(mat: THREE.Material, day: boolean) {
+  const want = day ? THREE.NormalBlending : THREE.AdditiveBlending
+  if (mat.blending !== want) {
+    mat.blending = want
+    mat.needsUpdate = true
+  }
+}
 
 /**
  * Expanding wave shell with a fresnel rim: the silhouette glows while the
  * face-on centre stays transparent, so each shell reads as a soft ring.
+ * In day mode (uDay → 1) the rim gains a thin darker outline so the rings
+ * stay readable against the light room.
  */
 const shellVertex = /* glsl */ `
   varying vec3 vNormal;
@@ -31,12 +47,16 @@ const shellVertex = /* glsl */ `
 const shellFragment = /* glsl */ `
   uniform vec3 uColor;
   uniform float uOpacity;
+  uniform float uDay;
   varying vec3 vNormal;
   varying vec3 vView;
   void main() {
     float f = 1.0 - abs(dot(normalize(vNormal), normalize(vView)));
     float rim = pow(f, 3.0);
-    gl_FragColor = vec4(uColor * (0.6 + rim), rim * uOpacity);
+    vec3 col = uColor * (0.6 + rim);
+    float edge = smoothstep(0.82, 1.0, f);
+    col = mix(col, vec3(0.02, 0.28, 0.38), edge * uDay * 0.85);
+    gl_FragColor = vec4(col, rim * uOpacity);
   }
 `
 
@@ -60,7 +80,7 @@ export function Waves({ quality }: Props) {
           new THREE.ShaderMaterial({
             vertexShader: shellVertex,
             fragmentShader: shellFragment,
-            uniforms: { uColor: { value: BRIGHT.clone() }, uOpacity: { value: 0 } },
+            uniforms: { uColor: { value: BRIGHT.clone() }, uOpacity: { value: 0 }, uDay: { value: 0 } },
             transparent: true,
             depthWrite: false,
             blending: THREE.AdditiveBlending,
@@ -106,7 +126,15 @@ export function Waves({ quality }: Props) {
     const I = intensity.current
     const shield = layers > 0 ? 1 - I / Math.max(0.001, baselineIntensity) : 0 // 0 … ~1
 
+    // Day mode: deeper cyan, normal blending and +25% opacity so the waves
+    // stay clearly visible against the light room.
+    const day = themeAnim.current
+    const dayMode = day > 0.5
+    const boost = 1 + 0.25 * day
     const color = DIM.clone().lerp(BRIGHT, Math.pow(I, 0.8))
+    const brightColor = BRIGHT.clone()
+    color.lerp(DIM_DAY.clone().lerp(BRIGHT_DAY, Math.pow(I, 0.8)), day)
+    brightColor.lerp(BRIGHT_DAY, day)
     const speed = 1.1 + I * 0.9
 
     // --- Shells
@@ -129,8 +157,10 @@ export function Waves({ quality }: Props) {
       // past the foil only the transmitted fraction remains.
       const nearFoil = r < 0.09 ? 1 : 0
       const transmitted = nearFoil ? 1 : 0.15 + I * 0.85
-      mat.uniforms.uOpacity.value = fade * transmitted * 0.5
-      mat.uniforms.uColor.value.copy(nearFoil && layers > 0 ? BRIGHT : color)
+      mat.uniforms.uOpacity.value = fade * transmitted * 0.5 * boost
+      mat.uniforms.uDay.value = day
+      setBlending(mat, dayMode)
+      mat.uniforms.uColor.value.copy(nearFoil && layers > 0 ? brightColor : color)
     }
 
     // --- Particles
@@ -158,8 +188,9 @@ export function Waves({ quality }: Props) {
       }
       p.instanceMatrix.needsUpdate = true
       if (particleMat.current) {
+        setBlending(particleMat.current, dayMode)
         particleMat.current.color.copy(color)
-        particleMat.current.opacity = 0.25 + I * 0.75
+        particleMat.current.opacity = (0.25 + I * 0.75) * boost
       }
     }
 
@@ -187,7 +218,10 @@ export function Waves({ quality }: Props) {
           sp.setMatrixAt(i, tmp.matrix)
         }
         sp.instanceMatrix.needsUpdate = true
-        if (sparkMat.current) sparkMat.current.opacity = 0.5 + shield * 0.5
+        if (sparkMat.current) {
+          setBlending(sparkMat.current, dayMode)
+          sparkMat.current.opacity = (0.5 + shield * 0.5) * (1 - 0.35 * day)
+        }
       }
     }
 
@@ -196,7 +230,9 @@ export function Waves({ quality }: Props) {
       const phase = (ages.current[0] % EMIT_INTERVAL) / EMIT_INTERVAL
       ripple.current.visible = layers > 0
       ripple.current.scale.setScalar(1 + phase * 2.4)
-      rippleMat.current.opacity = (1 - phase) * 0.55 * Math.min(1, shield + 0.2)
+      setBlending(rippleMat.current, dayMode)
+      rippleMat.current.color.copy(RIPPLE_NIGHT).lerp(RIPPLE_DAY, day)
+      rippleMat.current.opacity = (1 - phase) * 0.55 * Math.min(1, shield + 0.2) * boost
     }
   })
 

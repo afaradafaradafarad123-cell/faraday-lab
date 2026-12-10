@@ -25,9 +25,10 @@ import {
   sampleReading,
   type ModelParams,
 } from './model'
-import { DICTIONARY, type Dict, type Lang } from './i18n'
+import { AR, type Dict } from './ar'
 
 export type TabId = 'lab' | 'data' | 'guide' | 'learn'
+export type Theme = 'dark' | 'light'
 export type SceneTarget = 'router' | 'laptop' | 'foil' | 'distance' | null
 export type CameraPreset = 'overview' | 'router' | 'laptop'
 export type ControlTarget = 'stepper' | 'take5' | 'next' | 'table' | 'chart' | null
@@ -36,7 +37,7 @@ export type RealData = (number | null)[][]
 const emptyReadings = () => LAYER_VALUES.map(() => [] as number[])
 const emptyReal = (): RealData => LAYER_VALUES.map(() => Array(READINGS_PER_LAYER).fill(null))
 
-const LS_LANG = 'ah-faraday-lang'
+const LS_THEME = 'ah-faraday-theme'
 const LS_REAL = 'ah-faraday-real-v1'
 
 function safeRead<T>(key: string, validate: (v: unknown) => v is T): T | null {
@@ -65,12 +66,13 @@ const isRealData = (v: unknown): v is RealData =>
       row.length === READINGS_PER_LAYER &&
       row.every((x) => x === null || (typeof x === 'number' && Number.isFinite(x))),
   )
-const isLang = (v: unknown): v is Lang => v === 'ar' || v === 'en'
+const isTheme = (v: unknown): v is Theme => v === 'dark' || v === 'light'
 
 type LabContextValue = {
-  lang: Lang
   t: Dict
-  setLang: (l: Lang) => void
+  theme: Theme
+  setTheme: (t: Theme) => void
+  toggleTheme: () => void
   layers: number
   setLayers: (n: number) => void
   readings: number[][]
@@ -107,7 +109,7 @@ type LabContextValue = {
 const LabContext = createContext<LabContextValue | null>(null)
 
 export function LabProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangState] = useState<Lang>('ar')
+  const [theme, setThemeState] = useState<Theme>('dark')
   const [layers, setLayersState] = useState(0)
   const [readings, setReadings] = useState<number[][]>(emptyReadings)
   const [params, setParamsState] = useState<ModelParams>(DEFAULT_PARAMS)
@@ -130,23 +132,43 @@ export function LabProvider({ children }: { children: ReactNode }) {
   const noiseRef = useRef(noise)
   noiseRef.current = noise
 
-  // Restore persisted language and real measurements after mount.
-  useEffect(() => {
-    const storedLang = safeRead(LS_LANG, isLang)
-    if (storedLang) setLangState(storedLang)
-    const storedReal = safeRead(LS_REAL, isRealData)
-    if (storedReal) setRealData(storedReal)
+  // Applies a theme everywhere it matters: the <html> class (CSS tokens),
+  // the browser chrome colour and the persisted choice.
+  const themeRef = useRef<Theme>('dark')
+  const applyTheme = useCallback((next: Theme) => {
+    themeRef.current = next
+    setThemeState(next)
+    try {
+      const root = document.documentElement
+      root.classList.remove('dark', 'light')
+      root.classList.add(next)
+      root.style.colorScheme = next
+      root.dataset.theme = next
+      document
+        .querySelector('meta[name="theme-color"]')
+        ?.setAttribute('content', next === 'light' ? '#F4F7FB' : '#070B14')
+      window.localStorage.setItem(LS_THEME, JSON.stringify(next))
+    } catch {
+      /* storage or DOM may be unavailable — the class already applied */
+    }
   }, [])
 
-  // Keep <html lang dir> in sync with the selected language.
-  useEffect(() => {
-    document.documentElement.lang = lang
-    document.documentElement.dir = DICTIONARY[lang].meta.dir
-  }, [lang])
+  const setTheme = useCallback((t: Theme) => applyTheme(t), [applyTheme])
+  const toggleTheme = useCallback(
+    () => applyTheme(themeRef.current === 'dark' ? 'light' : 'dark'),
+    [applyTheme],
+  )
 
-  const setLang = useCallback((l: Lang) => {
-    setLangState(l)
-    safeWrite(LS_LANG, l)
+  // Restore persisted theme (or follow the OS) and real measurements after
+  // mount. The inline script in <head> already applied the same choice
+  // before first paint, so this only syncs React state with it.
+  useEffect(() => {
+    const stored = safeRead(LS_THEME, isTheme)
+    const next = stored ?? (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
+    applyTheme(next)
+    const storedReal = safeRead(LS_REAL, isRealData)
+    if (storedReal) setRealData(storedReal)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const expected = expectedSignal(layers, params)
@@ -252,9 +274,10 @@ export function LabProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<LabContextValue>(
     () => ({
-      lang,
-      t: DICTIONARY[lang],
-      setLang,
+      t: AR,
+      theme,
+      setTheme,
+      toggleTheme,
       layers,
       setLayers,
       readings,
@@ -286,7 +309,7 @@ export function LabProvider({ children }: { children: ReactNode }) {
       setModelOpen,
     }),
     [
-      lang, setLang, layers, setLayers, readings, params, setParams, noise, liveSignal, expected,
+      theme, setTheme, toggleTheme, layers, setLayers, readings, params, setParams, noise, liveSignal, expected,
       takeReading, takeReadings, autoProgress, nextLayer, resetExperiment, tab, guideStep, sceneTarget,
       controlTarget, camera, setCamera, realData, setRealValue, resetReal, modelOpen,
     ],

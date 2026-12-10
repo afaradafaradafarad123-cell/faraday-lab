@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import { useLab } from '@/lib/lab-store'
 import { ANTENNA, CYAN, ROUTER_POS } from './constants'
 import { Foil } from './Foil'
+import { lerp, themeAnim } from './theme-anim'
 
 const BODY = { w: 0.3, h: 0.05, d: 0.2, feet: 0.012 }
 
@@ -88,6 +89,8 @@ function StatusLeds({ y, z }: { y: number; z: number }) {
   const mats = useRef<(THREE.MeshStandardMaterial | null)[]>([])
   useFrame(({ clock }) => {
     const t = clock.elapsedTime
+    // Day mode: LEDs stay emissive but less dominant.
+    const dim = 1 - 0.45 * themeAnim.current
     mats.current.forEach((m, i) => {
       if (!m) return
       const kind = LEDS[i].kind
@@ -95,7 +98,7 @@ function StatusLeds({ y, z }: { y: number; z: number }) {
       if (kind === 'wifi') v = Math.sin(t * 9) > 0.2 || Math.sin(t * 2.3) > 0.6 ? 3 : 0.5
       else if (kind === 'net') v = 1.8 + 0.6 * Math.sin(t * 1.4)
       else if (kind === 'lan') v = Math.sin(t * 5.7 + 1) > 0.75 ? 2.6 : 1.2
-      m.emissiveIntensity = v
+      m.emissiveIntensity = v * dim
     })
   })
   return (

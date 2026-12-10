@@ -7,35 +7,66 @@ import * as THREE from 'three'
 import { useLab } from '@/lib/lab-store'
 import { CYAN, DESK_TOP, DISTANCE, LAPTOP_POS, ROUTER_POS } from './constants'
 import { getWoodTextures } from './textures'
+import { lerp, lerpColor, themeAnim } from './theme-anim'
 
 /** Matte room shell: wood floor, two walls, a softly glowing window. */
 export function Room() {
   const wood = useMemo(() => getWoodTextures(), [])
+  const floorMat = useRef<THREE.MeshStandardMaterial>(null)
+  const backMat = useRef<THREE.MeshStandardMaterial>(null)
+  const skirtMat = useRef<THREE.MeshStandardMaterial>(null)
+  const sideMat = useRef<THREE.MeshStandardMaterial>(null)
+  const floorColor = useRef(new THREE.Color('#ffffff'))
+  const backColor = useRef(new THREE.Color('#121a2a'))
+  const skirtColor = useRef(new THREE.Color('#0c1220'))
+  const sideColor = useRef(new THREE.Color('#101827'))
+
+  useFrame(() => {
+    const t = themeAnim.current
+    if (floorMat.current) {
+      lerpColor(floorColor.current, '#ffffff', '#f5efe6', t)
+      floorMat.current.color.copy(floorColor.current)
+    }
+    if (backMat.current) {
+      lerpColor(backColor.current, '#121a2a', '#dbe4f0', t)
+      backMat.current.color.copy(backColor.current)
+    }
+    if (skirtMat.current) {
+      lerpColor(skirtColor.current, '#0c1220', '#b9c4d4', t)
+      skirtMat.current.color.copy(skirtColor.current)
+    }
+    if (sideMat.current) {
+      lerpColor(sideColor.current, '#101827', '#d3deeb', t)
+      sideMat.current.color.copy(sideColor.current)
+    }
+  })
+
   return (
     <group>
       <mesh rotation-x={-Math.PI / 2} receiveShadow>
         <planeGeometry args={[14, 10]} />
-        <meshStandardMaterial map={wood.map} roughnessMap={wood.roughness} roughness={1} metalness={0} envMapIntensity={0.5} />
+        <meshStandardMaterial ref={floorMat} map={wood.map} roughnessMap={wood.roughness} roughness={1} metalness={0} envMapIntensity={0.5} />
       </mesh>
 
       {/* Back wall */}
       <mesh position={[0, 2, -2.2]} receiveShadow>
         <planeGeometry args={[14, 4]} />
-        <meshStandardMaterial color="#121a2a" roughness={0.95} envMapIntensity={0.4} />
+        <meshStandardMaterial ref={backMat} color="#121a2a" roughness={0.95} envMapIntensity={0.4} />
       </mesh>
       {/* Skirting */}
       <mesh position={[0, 0.05, -2.19]}>
         <boxGeometry args={[14, 0.1, 0.02]} />
-        <meshStandardMaterial color="#0c1220" roughness={0.7} />
+        <meshStandardMaterial ref={skirtMat} color="#0c1220" roughness={0.7} />
       </mesh>
 
       {/* Side wall */}
       <mesh position={[-4.2, 2, 2.8]} rotation-y={Math.PI / 2} receiveShadow>
         <planeGeometry args={[10, 4]} />
-        <meshStandardMaterial color="#101827" roughness={0.95} envMapIntensity={0.4} />
+        <meshStandardMaterial ref={sideMat} color="#101827" roughness={0.95} envMapIntensity={0.4} />
       </mesh>
 
       <Window position={[1.4, 1.75, -2.18]} />
+      <Sunbeam />
     </group>
   )
 }
@@ -44,16 +75,41 @@ function Window({ position }: { position: [number, number, number] }) {
   const w = 1.5
   const h = 1.1
   const frame = '#1b2434'
+  const paneMat = useRef<THREE.MeshBasicMaterial>(null)
+  const haloMat = useRef<THREE.MeshBasicMaterial>(null)
+  const light = useRef<THREE.PointLight>(null)
+  const paneColor = useRef(new THREE.Color('#b8d4ff'))
+  const haloColor = useRef(new THREE.Color('#5b7fb8'))
+  const lightColor = useRef(new THREE.Color('#bcd4ff'))
+
+  useFrame(() => {
+    const t = themeAnim.current
+    if (paneMat.current) {
+      lerpColor(paneColor.current, '#b8d4ff', '#fff3cf', t)
+      paneMat.current.color.copy(paneColor.current)
+    }
+    if (haloMat.current) {
+      lerpColor(haloColor.current, '#5b7fb8', '#ffd9a0', t)
+      haloMat.current.color.copy(haloColor.current)
+      haloMat.current.opacity = lerp(0.08, 0.16, t)
+    }
+    if (light.current) {
+      light.current.intensity = lerp(1.6, 3.2, t)
+      lerpColor(lightColor.current, '#bcd4ff', '#ffe1a8', t)
+      light.current.color.copy(lightColor.current)
+    }
+  })
+
   return (
     <group position={position}>
       <mesh>
         <planeGeometry args={[w, h]} />
-        <meshBasicMaterial color="#b8d4ff" toneMapped={false} />
+        <meshBasicMaterial ref={paneMat} color="#b8d4ff" toneMapped={false} />
       </mesh>
       {/* soft halo on the wall */}
       <mesh position-z={-0.005}>
         <planeGeometry args={[w * 1.9, h * 1.9]} />
-        <meshBasicMaterial color="#5b7fb8" transparent opacity={0.08} depthWrite={false} />
+        <meshBasicMaterial ref={haloMat} color="#5b7fb8" transparent opacity={0.08} depthWrite={false} />
       </mesh>
       {[
         [0, h / 2, w + 0.06, 0.05],
@@ -68,7 +124,32 @@ function Window({ position }: { position: [number, number, number] }) {
           <meshStandardMaterial color={frame} roughness={0.6} />
         </mesh>
       ))}
-      <pointLight color="#bcd4ff" intensity={1.6} distance={5} decay={2} position-z={0.5} />
+      <pointLight ref={light} color="#bcd4ff" intensity={1.6} distance={5} decay={2} position-z={0.5} />
+    </group>
+  )
+}
+
+/** Warm sunlight patch + sloped beam, fading in with day mode only. */
+function Sunbeam() {
+  const patch = useRef<THREE.MeshBasicMaterial>(null)
+  const beam = useRef<THREE.MeshBasicMaterial>(null)
+  useFrame(() => {
+    const t = themeAnim.current
+    if (patch.current) patch.current.opacity = 0.16 * t
+    if (beam.current) beam.current.opacity = 0.07 * t
+  })
+  return (
+    <group>
+      {/* Sun patch on the floor in front of the window */}
+      <mesh position={[1.4, 0.004, -1.25]} rotation-x={-Math.PI / 2}>
+        <planeGeometry args={[1.9, 1.3]} />
+        <meshBasicMaterial ref={patch} color="#ffe9b8" transparent opacity={0} depthWrite={false} />
+      </mesh>
+      {/* Sloped beam from the window down to the patch */}
+      <mesh position={[1.4, 0.95, -1.7]} rotation-x={-0.62}>
+        <planeGeometry args={[1.5, 2.1]} />
+        <meshBasicMaterial ref={beam} color="#ffdf9e" transparent opacity={0} depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
     </group>
   )
 }
@@ -81,10 +162,21 @@ export function Desk({ position, width, depth }: DeskProps) {
   const legH = DESK_TOP - top
   const lx = width / 2 - 0.06
   const lz = depth / 2 - 0.06
+  const topMat = useRef<THREE.MeshPhysicalMaterial>(null)
+  const topColor = useRef(new THREE.Color('#3b2a20'))
+
+  useFrame(() => {
+    const t = themeAnim.current
+    if (topMat.current) {
+      lerpColor(topColor.current, '#3b2a20', '#6b4a33', t)
+      topMat.current.color.copy(topColor.current)
+    }
+  })
+
   return (
     <group position={position}>
       <RoundedBox args={[width, top, depth]} radius={0.008} smoothness={3} position-y={DESK_TOP - top / 2} castShadow receiveShadow>
-        <meshPhysicalMaterial color="#3b2a20" roughness={0.42} clearcoat={0.35} clearcoatRoughness={0.4} />
+        <meshPhysicalMaterial ref={topMat} color="#3b2a20" roughness={0.42} clearcoat={0.35} clearcoatRoughness={0.4} />
       </RoundedBox>
       {[
         [-lx, -lz],
@@ -105,7 +197,7 @@ export function Desk({ position, width, depth }: DeskProps) {
   )
 }
 
-/** Thin glowing "3 m" dimension line between router and laptop. */
+/** Thin glowing "3 م" dimension line between router and laptop. */
 export function DimensionLine() {
   const { t, sceneTarget } = useLab()
   const mat = useRef<THREE.MeshBasicMaterial>(null)
@@ -135,7 +227,7 @@ export function DimensionLine() {
         <span
           className="num rounded-full border px-2.5 py-0.5 text-[13px] font-medium whitespace-nowrap"
           style={{
-            background: 'rgba(7,11,20,0.78)',
+            background: 'var(--glass)',
             borderColor: active ? 'var(--cyan)' : 'rgba(34,211,238,0.35)',
             color: 'var(--cyan)',
             boxShadow: active ? '0 0 16px rgba(34,211,238,0.45)' : 'none',

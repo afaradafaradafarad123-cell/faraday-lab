@@ -78,7 +78,7 @@ export function Panel({ expanded, onExpandedChange }: PanelProps) {
 
       <div
         role="tablist"
-        aria-label="Sections"
+        aria-label="الأقسام"
         onKeyDown={onTabKey}
         className="mx-3 grid shrink-0 grid-cols-4 gap-1 rounded-2xl border border-line bg-surface/60 p-1 md:mt-3"
       >

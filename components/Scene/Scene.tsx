@@ -3,12 +3,17 @@
 /**
  * The 3D lab. Loaded lazily (next/dynamic, ssr:false) so the HTML shell and
  * branded loader paint immediately on a phone before three.js downloads.
+ *
+ * Day/night: light intensities, background/fog colour and window glow are
+ * cross-faded over ~0.8 s through the shared themeAnim blend (see
+ * ./theme-anim.ts). The Environment map is regenerated on theme change with
+ * ~1.4× brighter panels in day mode; Bloom runs in night mode only.
  */
 import { AdaptiveDpr, ContactShadows, Environment, Lightformer, PerformanceMonitor } from '@react-three/drei'
-import { Canvas } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing'
 import { useReducedMotion } from 'framer-motion'
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { useLab } from '@/lib/lab-store'
 import { CameraRig } from './CameraRig'
@@ -16,6 +21,7 @@ import { DESK_TOP, LAPTOP_POS, ROUTER_POS } from './constants'
 import { Laptop } from './Laptop'
 import { Desk, DimensionLine, HighlightRing, Room } from './Room'
 import { Router } from './Router'
+import { lerp, lerpColor, lerpVec3, themeAnim } from './theme-anim'
 import { Waves } from './Waves'
 
 type Quality = 'high' | 'low'
@@ -37,13 +43,87 @@ function useDeviceProfile() {
   return profile
 }
 
+/** Damps the shared 0..1 theme blend toward its target every frame. */
+function ThemeAnimator() {
+  const { theme } = useLab()
+  useEffect(() => {
+    themeAnim.target = theme === 'light' ? 1 : 0
+  }, [theme])
+  useEffect(() => {
+    // Start exactly where the pre-paint script left the page (no transition on load).
+    const light = typeof document !== 'undefined' && document.documentElement.classList.contains('light')
+    themeAnim.current = themeAnim.target = light ? 1 : 0
+  }, [])
+  useFrame((_, rawDt) => {
+    const dt = Math.min(rawDt, 0.05)
+    themeAnim.current = THREE.MathUtils.damp(themeAnim.current, themeAnim.target, 4.5, dt)
+  })
+  return null
+}
+
+/** Background + fog colours, cross-faded between night and day. */
+function SceneBackground() {
+  const scene = useThree((s) => s.scene)
+  const bg = useRef(new THREE.Color('#070B14'))
+  const fogColor = useRef(new THREE.Color('#070B14'))
+  useEffect(() => {
+    scene.background = bg.current
+    scene.fog = new THREE.Fog('#070B14', 6, 14)
+    return () => {
+      scene.background = null
+      scene.fog = null
+    }
+  }, [scene])
+  useFrame(() => {
+    const t = themeAnim.current
+    lerpColor(bg.current, '#070B14', '#E8EEF7', t)
+    lerpColor(fogColor.current, '#070B14', '#E8EEF7', t)
+    if (scene.fog) (scene.fog as THREE.Fog).color.copy(fogColor.current)
+  })
+  return null
+}
+
 function Lighting({ quality }: { quality: Quality }) {
+  const { theme } = useLab()
   const shadowSize = quality === 'high' ? 2048 : 512
+  const hemi = useRef<THREE.HemisphereLight>(null)
+  const key = useRef<THREE.DirectionalLight>(null)
+  const rim = useRef<THREE.SpotLight>(null)
+  const keyPos = useRef(new THREE.Vector3(-2.4, 3.6, 2.6))
+  const keyColor = useRef(new THREE.Color('#ffd9b0'))
+  const rimColor = useRef(new THREE.Color('#8ab4ff'))
+
+  useFrame(() => {
+    const t = themeAnim.current
+    if (hemi.current) {
+      hemi.current.intensity = lerp(0.25, 0.65, t)
+      lerpColor(hemi.current.color, '#9fb6d9', '#cfe4ff', t)
+      lerpColor(hemi.current.groundColor, '#1a120c', '#8a7a66', t)
+    }
+    if (key.current) {
+      // Night: warm key from the front-left. Day: sunlight through the window.
+      lerpVec3(keyPos.current, [-2.4, 3.6, 2.6], [1.6, 3.4, -3.4], t)
+      key.current.position.copy(keyPos.current)
+      key.current.intensity = lerp(2.1, 3.4, t)
+      lerpColor(keyColor.current, '#ffd9b0', '#ffedb8', t)
+      key.current.color.copy(keyColor.current)
+    }
+    if (rim.current) {
+      rim.current.intensity = lerp(14, 5, t)
+      lerpColor(rimColor.current, '#8ab4ff', '#bcd4ff', t)
+      rim.current.color.copy(rimColor.current)
+    }
+  })
+
+  // Day mode: the studio environment is ~1.4× brighter (regenerated once per theme).
+  const env = theme === 'light' ? 1.4 : 1
+
   return (
     <>
-      <hemisphereLight args={['#9fb6d9', '#1a120c', 0.25]} />
+      <hemisphereLight ref={hemi} args={['#9fb6d9', '#1a120c', 0.25]} />
       {/* Warm key light */}
       <directionalLight
+        ref={key}
         position={[-2.4, 3.6, 2.6]}
         intensity={2.1}
         color="#ffd9b0"
@@ -59,23 +139,23 @@ function Lighting({ quality }: { quality: Quality }) {
         shadow-camera-far={10}
       />
       {/* Cool rim light */}
-      <spotLight position={[2.8, 2.4, -2]} angle={0.6} penumbra={0.8} intensity={14} distance={9} decay={2} color="#8ab4ff" />
+      <spotLight ref={rim} position={[2.8, 2.4, -2]} angle={0.6} penumbra={0.8} intensity={14} distance={9} decay={2} color="#8ab4ff" />
 
       {/* Studio environment built from light panels — no external HDR needed. */}
-      <Environment resolution={quality === 'high' ? 256 : 128} frames={1}>
-        <color attach="background" args={['#0a0f1a']} />
-        <Lightformer form="rect" intensity={2.2} color="#ffe6cc" position={[-3, 3, 3]} scale={[4, 2, 1]} target={[0, 0, 0]} />
-        <Lightformer form="rect" intensity={1.6} color="#cfe0ff" position={[2, 2.5, -3]} scale={[3, 1.6, 1]} target={[0, 0, 0]} />
-        <Lightformer form="rect" intensity={0.8} color="#ffffff" position={[0, 5, 0]} rotation-x={Math.PI / 2} scale={[6, 6, 1]} />
-        <Lightformer form="ring" intensity={1.4} color="#22D3EE" position={[4, 1, 2]} scale={1.2} target={[0, 0, 0]} />
-        <Lightformer form="rect" intensity={0.5} color="#8B5CF6" position={[-4, 1, -2]} scale={[2, 3, 1]} target={[0, 0, 0]} />
+      <Environment key={theme} resolution={quality === 'high' ? 256 : 128} frames={1}>
+        <color attach="background" args={[theme === 'light' ? '#d7e2f0' : '#0a0f1a']} />
+        <Lightformer form="rect" intensity={2.2 * env} color="#ffe6cc" position={[-3, 3, 3]} scale={[4, 2, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={1.6 * env} color="#cfe0ff" position={[2, 2.5, -3]} scale={[3, 1.6, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={0.8 * env} color="#ffffff" position={[0, 5, 0]} rotation-x={Math.PI / 2} scale={[6, 6, 1]} />
+        <Lightformer form="ring" intensity={1.4 * env} color="#22D3EE" position={[4, 1, 2]} scale={1.2} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={0.5 * env} color="#8B5CF6" position={[-4, 1, -2]} scale={[2, 3, 1]} target={[0, 0, 0]} />
       </Environment>
     </>
   )
 }
 
 export default function Scene({ onReady }: { onReady?: () => void }) {
-  const { sceneTarget } = useLab()
+  const { sceneTarget, theme } = useLab()
   const reduce = useReducedMotion() ?? false
   const { mobile, desktop } = useDeviceProfile()
   const [degraded, setDegraded] = useState(false)
@@ -95,15 +175,15 @@ export default function Scene({ onReady }: { onReady?: () => void }) {
         stencil: false,
       }}
       camera={{ fov: 38, near: 0.05, far: 40, position: [0.15, 1.9, 3.4] }}
-      aria-label="3D lab"
+      aria-label="المختبر ثلاثي الأبعاد"
       role="img"
       onCreated={() => {
         // Two frames: first compiles shaders, second presents the lit scene.
         requestAnimationFrame(() => requestAnimationFrame(() => onReady?.()))
       }}
     >
-      <color attach="background" args={['#070B14']} />
-      <fog attach="fog" args={['#070B14', 6, 14]} />
+      <ThemeAnimator />
+      <SceneBackground />
 
       <PerformanceMonitor
         bounds={() => [45, 60]}
@@ -138,7 +218,7 @@ export default function Scene({ onReady }: { onReady?: () => void }) {
 
       <CameraRig reducedMotion={reduce} />
 
-      {desktop && quality === 'high' && (
+      {desktop && quality === 'high' && theme === 'dark' && (
         <EffectComposer multisampling={4}>
           <Bloom mipmapBlur intensity={0.55} luminanceThreshold={0.85} luminanceSmoothing={0.2} />
           <Vignette eskil={false} offset={0.25} darkness={0.65} />

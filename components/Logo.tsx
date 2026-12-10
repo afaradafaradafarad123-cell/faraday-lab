@@ -2,7 +2,7 @@
 
 import { motion, useReducedMotion } from 'framer-motion'
 import { useId } from 'react'
-import { BRAND } from '@/lib/i18n'
+import { BRAND } from '@/lib/ar'
 import { cn } from '@/lib/utils'
 
 /** Geometry shared with app/icon.svg so the favicon matches exactly. */
@@ -52,8 +52,8 @@ export function Logo({ size = 32, wordmark = true, draw = false, className, word
       >
         <defs>
           <linearGradient id={`g-${id}`} x1="6" y1="4" x2="42" y2="44" gradientUnits="userSpaceOnUse">
-            <stop stopColor="#22D3EE" />
-            <stop offset="1" stopColor="#8B5CF6" />
+            <stop offset="0" style={{ stopColor: 'var(--cyan)' }} />
+            <stop offset="1" style={{ stopColor: 'var(--violet)' }} />
           </linearGradient>
         </defs>
         <path d={HEX_PATH} fill="rgba(14,22,38,0.9)" />

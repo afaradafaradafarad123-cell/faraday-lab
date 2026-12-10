@@ -6,15 +6,17 @@ const base = process.env.NEXT_PUBLIC_BASE_PATH ?? ''
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Faraday Cage Wi-Fi Lab | Abdelrahman Hesham',
-    short_name: 'Faraday Lab',
-    description: 'Interactive 3D virtual lab: aluminium-foil layers vs Wi-Fi signal strength.',
+    name: 'مختبر قفص فاراداي والواي فاي | Abdelrahman Hesham',
+    short_name: 'مختبر فاراداي',
+    description: 'مختبر افتراضي تفاعلي ثلاثي الأبعاد: طبقات ورق الألومنيوم مقابل شدة إشارة الواي فاي.',
     start_url: `${base}/`,
     scope: `${base}/`,
     display: 'standalone',
     orientation: 'any',
     background_color: '#070B14',
     theme_color: '#070B14',
+    lang: 'ar',
+    dir: 'rtl',
     icons: [
       { src: `${base}/icon.svg`, sizes: 'any', type: 'image/svg+xml' },
       { src: `${base}/icons/icon-192.png`, sizes: '192x192', type: 'image/png' },

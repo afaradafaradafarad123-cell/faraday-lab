@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowRight, Check, Minus, Plus, RotateCcw, SlidersHorizontal, Activity, Repeat } from 'lucide-react'
 import { useLab } from '@/lib/lab-store'
-import { fmtSigned } from '@/lib/i18n'
+import { fmtSigned } from '@/lib/ar'
 import { MAX_LAYERS, READINGS_PER_LAYER, average, signalZone } from '@/lib/model'
 import { cn } from '@/lib/utils'
 import { Gauge } from './Gauge'
@@ -128,7 +128,7 @@ export function LabTab() {
                 )}
                 aria-label={`${t.lab.readingSlot} ${i + 1}: ${v !== undefined ? fmtSigned(v) + ' dBm' : t.lab.empty}`}
               >
-                <span className="num text-[10px] text-muted">R{i + 1}</span>
+                <span className="num text-[10px] text-muted">ق{i + 1}</span>
                 <AnimatePresence initial={false}>
                   {v !== undefined ? (
                     <motion.span

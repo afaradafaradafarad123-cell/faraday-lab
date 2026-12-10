@@ -5,13 +5,14 @@ import { Building2, Check, ChevronDown, ClipboardCopy, Download, RotateCcw } fro
 import { useMemo, useState } from 'react'
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useLab, type RealData } from '@/lib/lab-store'
-import { fmtSigned, type Dict } from '@/lib/i18n'
+import { fmtSigned, type Dict } from '@/lib/ar'
 import { BUILDING_LOSSES, LAYER_VALUES, READINGS_PER_LAYER, REFERENCE_DATA, average, round1 } from '@/lib/model'
 import { cn } from '@/lib/utils'
 import { Btn } from './lab/Btn'
 
 type SeriesKey = 'sim' | 'real' | 'ref'
-const SERIES_COLOR: Record<SeriesKey, string> = { sim: '#22D3EE', real: '#8B5CF6', ref: '#FBBF24' }
+/** Series colours follow the active theme via CSS variables. */
+const SERIES_COLOR: Record<SeriesKey, string> = { sim: 'var(--cyan)', real: 'var(--violet)', ref: 'var(--warn)' }
 
 const realAverage = (row: (number | null)[]) => average(row.filter((v): v is number => v !== null))
 
@@ -130,45 +131,45 @@ function SignalChart({ show, setShow }: { show: Record<SeriesKey, boolean>; setS
       <div className="h-64 w-full" dir="ltr">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart margin={{ top: 10, right: 12, bottom: 22, left: 4 }}>
-            <CartesianGrid stroke="rgba(148,163,184,0.1)" vertical={false} />
+            <CartesianGrid stroke="var(--border)" vertical={false} />
             <XAxis
               type="number"
               dataKey="layers"
               domain={[0, xMax]}
               ticks={ticks}
               allowDuplicatedCategory={false}
-              stroke="#8FA3BF"
-              tick={{ fontSize: 11, fontFamily: 'var(--font-jetbrains)' }}
+              stroke="var(--muted)"
+              tick={{ fontSize: 11, fontFamily: 'var(--font-jetbrains)', fill: 'var(--muted)' }}
               tickLine={false}
-              label={{ value: t.data.xAxis, position: 'insideBottom', offset: -12, fill: '#8FA3BF', fontSize: 11 }}
+              label={{ value: t.data.xAxis, position: 'insideBottom', offset: -12, fill: 'var(--muted)', fontSize: 11 }}
             />
             <YAxis
               domain={[-90, -30]}
               ticks={[-90, -75, -60, -45, -30]}
-              stroke="#8FA3BF"
-              tick={{ fontSize: 11, fontFamily: 'var(--font-jetbrains)' }}
+              stroke="var(--muted)"
+              tick={{ fontSize: 11, fontFamily: 'var(--font-jetbrains)', fill: 'var(--muted)' }}
               tickLine={false}
               width={44}
-              label={{ value: t.data.yAxis, angle: -90, position: 'insideLeft', offset: 10, fill: '#8FA3BF', fontSize: 11, style: { textAnchor: 'middle' } }}
+              label={{ value: t.data.yAxis, angle: -90, position: 'insideLeft', offset: 10, fill: 'var(--muted)', fontSize: 11, style: { textAnchor: 'middle' } }}
             />
             <Tooltip
-              cursor={{ stroke: 'rgba(148,163,184,0.3)' }}
-              contentStyle={{ background: 'rgba(14,22,38,0.95)', border: '1px solid rgba(148,163,184,0.14)', borderRadius: 12, fontSize: 12 }}
-              labelStyle={{ color: '#8FA3BF', fontFamily: 'var(--font-jetbrains)' }}
+              cursor={{ stroke: 'var(--border)' }}
+              contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, fontSize: 12, color: 'var(--text)' }}
+              labelStyle={{ color: 'var(--muted)', fontFamily: 'var(--font-jetbrains)' }}
               labelFormatter={(v) => `n = ${v}`}
               formatter={(v, name) => [`${fmtSigned(Number(v))} dBm`, name]}
             />
             {baseline !== undefined && (
-              <ReferenceLine y={baseline} stroke="#8FA3BF" strokeDasharray="5 5" label={{ value: t.data.baselineLine, fill: '#8FA3BF', fontSize: 10, position: 'insideTopRight' }} />
+              <ReferenceLine y={baseline} stroke="var(--muted)" strokeDasharray="5 5" label={{ value: t.data.baselineLine, fill: 'var(--muted)', fontSize: 10, position: 'insideTopRight' }} />
             )}
             {show.ref && (
-              <Line data={REFERENCE_DATA.map((d) => ({ layers: d.layers, dbm: d.dbm }))} dataKey="dbm" name={t.data.series.ref} stroke={SERIES_COLOR.ref} strokeDasharray="4 3" strokeWidth={1.6} dot={{ r: 3, fill: '#070B14' }} isAnimationActive />
+              <Line data={REFERENCE_DATA.map((d) => ({ layers: d.layers, dbm: d.dbm }))} dataKey="dbm" name={t.data.series.ref} stroke={SERIES_COLOR.ref} strokeDasharray="4 3" strokeWidth={1.6} dot={{ r: 3, fill: 'var(--bg)' }} isAnimationActive />
             )}
             {show.real && real.length > 0 && (
-              <Line data={real} dataKey="dbm" name={t.data.series.real} stroke={SERIES_COLOR.real} strokeWidth={2} dot={{ r: 4, fill: '#070B14', strokeWidth: 2 }} isAnimationActive />
+              <Line data={real} dataKey="dbm" name={t.data.series.real} stroke={SERIES_COLOR.real} strokeWidth={2} dot={{ r: 4, fill: 'var(--bg)', strokeWidth: 2 }} isAnimationActive />
             )}
             {show.sim && sim.length > 0 && (
-              <Line data={sim} dataKey="dbm" name={t.data.series.sim} stroke={SERIES_COLOR.sim} strokeWidth={2.4} dot={{ r: 4.5, fill: '#070B14', strokeWidth: 2 }} activeDot={{ r: 6 }} isAnimationActive animationDuration={500} />
+              <Line data={sim} dataKey="dbm" name={t.data.series.sim} stroke={SERIES_COLOR.sim} strokeWidth={2.4} dot={{ r: 4.5, fill: 'var(--bg)', strokeWidth: 2 }} activeDot={{ r: 6 }} isAnimationActive animationDuration={500} />
             )}
           </LineChart>
         </ResponsiveContainer>
