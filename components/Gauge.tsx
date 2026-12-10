@@ -63,8 +63,16 @@ export function Gauge({ value, label, size = 'md', showValue = true }: GaugeProp
             </g>
           )
         })}
+        {/*
+          The needle rotates around the gauge centre (100, 100). framer-motion
+          forces `transform-box: fill-box` on SVG elements by default, which
+          would resolve the px origin against the needle's own tiny bounding
+          box and swing the pivot ~120px off-centre, so the needle never
+          pointed at the right tick. `view-box` makes the origin resolve in
+          viewBox coordinates, i.e. exactly at the centre.
+        */}
         <motion.g
-          style={{ originX: `${CX}px`, originY: `${CY}px` }}
+          style={{ originX: `${CX}px`, originY: `${CY}px`, transformBox: 'view-box' }}
           initial={false}
           animate={{ rotate: deg }}
           transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 120, damping: 14 }}
