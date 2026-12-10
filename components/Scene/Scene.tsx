@@ -20,6 +20,7 @@ import { CameraRig } from './CameraRig'
 import { DESK_TOP, LAPTOP_POS, ROUTER_POS } from './constants'
 import { Laptop } from './Laptop'
 import { Desk, DimensionLine, HighlightRing, Room } from './Room'
+import { Leaks } from './Leaks'
 import { Router } from './Router'
 import { lerp, lerpColor, lerpVec3, themeAnim } from './theme-anim'
 import { Waves } from './Waves'
@@ -206,6 +207,7 @@ export default function Scene({ onReady }: { onReady?: () => void }) {
         <Router />
         <Laptop />
         <Waves quality={quality} />
+        <Leaks />
         <DimensionLine />
 
         <HighlightRing position={[ROUTER_POS[0], DESK_TOP + 0.003, ROUTER_POS[2]]} radius={0.24} active={sceneTarget === 'router' || sceneTarget === 'foil'} />

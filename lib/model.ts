@@ -58,6 +58,18 @@ export const LAYER_VALUES = Array.from({ length: MAX_LAYERS + 1 }, (_, i) => i)
 export const DBM_STRONG = -30
 export const DBM_WEAK = -90
 
+/**
+ * Leakage physics (from the paper's theory section) — what the leak visualiser compares.
+ * A sealed foil sheet would block ~155 dB (absorption A ≈ 83 dB + reflection R ≈ 72 dB),
+ * but a 1 mm gap alone caps the shielding at ~36 dB (aperture rule SE ≈ 20·log10(λ/2d)),
+ * so what reaches the laptop is set by the gaps, not by the metal.
+ */
+export const SEALED_TOTAL_DB = 155
+export const ABSORPTION_DB = 83
+export const REFLECTION_DB = 72
+export const APERTURE_1MM_DB = 36
+export const APERTURE_2MM_DB = 30
+
 export const round1 = (v: number) => Math.round(v * 10) / 10
 
 export function attenuation(layers: number, p: ModelParams): number {

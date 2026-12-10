@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowRight, Check, Minus, Plus, RotateCcw, SlidersHorizontal, Activity, Repeat } from 'lucide-react'
 import { useLab } from '@/lib/lab-store'
 import { fmtSigned } from '@/lib/ar'
-import { MAX_LAYERS, READINGS_PER_LAYER, average, signalZone } from '@/lib/model'
+import { APERTURE_1MM_DB, MAX_LAYERS, READINGS_PER_LAYER, SEALED_TOTAL_DB, attenuation, average, signalZone } from '@/lib/model'
 import { cn } from '@/lib/utils'
 import { Gauge } from './Gauge'
 import { Btn } from './lab/Btn'
@@ -34,10 +34,29 @@ function ProgressRing({ value }: { value: number }) {
   )
 }
 
+/** One bar of the theory-vs-reality comparison (all bars share the sealed-sheet scale). */
+function LeakBar({ label, value, barClass }: { label: string; value: number; barClass: string }) {
+  const shown = value % 1 === 0 ? String(value) : value.toFixed(1)
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-baseline justify-between gap-2 text-[12px]">
+        <span className="text-muted">{label}</span>
+        <span className="num font-medium text-text">{shown} dB</span>
+      </div>
+      <div className="h-2.5 overflow-hidden rounded-full bg-surface-2">
+        <div
+          className={cn('h-full rounded-full transition-all duration-500', barClass)}
+          style={{ width: `${Math.min(100, (value / SEALED_TOTAL_DB) * 100)}%` }}
+        />
+      </div>
+    </div>
+  )
+}
+
 export function LabTab() {
   const {
     t, layers, setLayers, liveSignal, readings, takeReading, takeReadings, autoProgress, nextLayer,
-    resetExperiment, noise, setNoise, setModelOpen, controlTarget, params,
+    resetExperiment, noise, setNoise, showLeaks, setShowLeaks, setModelOpen, controlTarget, params,
   } = useLab()
   const current = readings[layers]
   const full = current.length >= READINGS_PER_LAYER
@@ -57,6 +76,48 @@ export function LabTab() {
         </div>
         <Gauge value={liveSignal} label={t.lab.live} />
         <p className="text-[12px] text-muted">{t.lab.received}</p>
+      </section>
+
+      {/* Leakage visualiser: theory vs reality + where the signal escapes */}
+      <section className="glass flex flex-col gap-3 p-4" aria-labelledby="leak-h">
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="leak-h" className="text-sm font-medium text-text">{t.lab.leaks.title}</h2>
+          <span className="relative inline-flex shrink-0">
+            <input
+              type="checkbox"
+              role="switch"
+              checked={showLeaks}
+              onChange={(e) => setShowLeaks(e.target.checked)}
+              className="peer sr-only"
+              aria-label={t.lab.leaks.toggle}
+            />
+            <span className="h-7 w-12 rounded-full bg-surface-2 transition-colors peer-checked:bg-cyan peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cyan" />
+            <span className="absolute top-1 start-1 size-5 rounded-full bg-text transition-transform peer-checked:translate-x-5 rtl:peer-checked:-translate-x-5" />
+          </span>
+        </div>
+        <p className="text-[12px] text-muted">{t.lab.leaks.toggleHint}</p>
+        <LeakBar label={t.lab.leaks.sealed} value={SEALED_TOTAL_DB} barClass="bg-violet" />
+        <LeakBar label={t.lab.leaks.aperture} value={APERTURE_1MM_DB} barClass="bg-warn" />
+        <LeakBar label={t.lab.leaks.current} value={attenuation(layers, params)} barClass="bg-cyan" />
+        <h3 className="mt-1 text-[12px] font-medium text-muted">{t.lab.leaks.gapsTitle}</h3>
+        <ul className="flex flex-col gap-2">
+          {([
+            [t.lab.leaks.base, t.lab.leaks.baseDesc],
+            [t.lab.leaks.seam, t.lab.leaks.seamDesc],
+            [t.lab.leaks.wrinkle, t.lab.leaks.wrinkleDesc],
+          ] as const).map(([name, desc]) => (
+            <li key={name} className="flex items-start gap-2 text-[12px]">
+              <span className="mt-1.5 size-2 shrink-0 rounded-full bg-warn" aria-hidden />
+              <span>
+                <span className="font-medium text-text">{name}</span>
+                {' — '}
+                <span className="text-muted">{desc}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="rounded-xl bg-warn/10 px-3 py-2 text-[12px] text-warn">{t.lab.leaks.takeaway}</p>
+        {layers === 0 && <p className="text-[12px] text-muted">{t.lab.leaks.addLayer}</p>}
       </section>
 
       {/* Layer stepper */}

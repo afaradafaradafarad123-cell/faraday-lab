@@ -80,6 +80,9 @@ type LabContextValue = {
   setParams: (p: Partial<ModelParams>) => void
   noise: boolean
   setNoise: (v: boolean) => void
+  /** Show the glowing leak jets escaping through the foil gaps in the 3D scene. */
+  showLeaks: boolean
+  setShowLeaks: (v: boolean) => void
   /** Live fluctuating value shown on the gauge and laptop screen. */
   liveSignal: number
   /** Noise-free expected signal for the current layer count. */
@@ -114,6 +117,7 @@ export function LabProvider({ children }: { children: ReactNode }) {
   const [readings, setReadings] = useState<number[][]>(emptyReadings)
   const [params, setParamsState] = useState<ModelParams>(DEFAULT_PARAMS)
   const [noise, setNoise] = useState(true)
+  const [showLeaks, setShowLeaks] = useState(true)
   const [autoProgress, setAutoProgress] = useState<number | null>(null)
   const [tab, setTab] = useState<TabId>('lab')
   const [guideStep, setGuideStep] = useState(0)
@@ -285,6 +289,8 @@ export function LabProvider({ children }: { children: ReactNode }) {
       setParams,
       noise,
       setNoise,
+      showLeaks,
+      setShowLeaks,
       liveSignal,
       expected,
       takeReading,
@@ -309,7 +315,7 @@ export function LabProvider({ children }: { children: ReactNode }) {
       setModelOpen,
     }),
     [
-      theme, setTheme, toggleTheme, layers, setLayers, readings, params, setParams, noise, liveSignal, expected,
+      theme, setTheme, toggleTheme, layers, setLayers, readings, params, setParams, noise, showLeaks, liveSignal, expected,
       takeReading, takeReadings, autoProgress, nextLayer, resetExperiment, tab, guideStep, sceneTarget,
       controlTarget, camera, setCamera, realData, setRealValue, resetReal, modelOpen,
     ],
