@@ -6,13 +6,13 @@ import { useMemo, useState } from 'react'
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useLab, type RealData } from '@/lib/lab-store'
 import { fmtSigned, type Dict } from '@/lib/ar'
-import { BUILDING_LOSSES, LAYER_VALUES, READINGS_PER_LAYER, REFERENCE_DATA, average, round1 } from '@/lib/model'
+import { BUILDING_LOSSES, LAYER_VALUES, PUBLISHED_BOROS, READINGS_PER_LAYER, REFERENCE_DATA, average, round1 } from '@/lib/model'
 import { cn } from '@/lib/utils'
 import { Btn } from './lab/Btn'
 
-type SeriesKey = 'sim' | 'real' | 'ref'
+type SeriesKey = 'sim' | 'real' | 'ref' | 'pub'
 /** Series colours follow the active theme via CSS variables. */
-const SERIES_COLOR: Record<SeriesKey, string> = { sim: 'var(--cyan)', real: 'var(--violet)', ref: 'var(--warn)' }
+const SERIES_COLOR: Record<SeriesKey, string> = { sim: 'var(--cyan)', real: 'var(--violet)', ref: 'var(--warn)', pub: 'var(--ok)' }
 
 const realAverage = (row: (number | null)[]) => average(row.filter((v): v is number => v !== null))
 
@@ -105,14 +105,19 @@ function SignalChart({ show, setShow }: { show: Record<SeriesKey, boolean>; setS
     [realData],
   )
   const baseline = sim.find((d) => d.layers === 0)?.dbm
-  const xMax = show.ref ? 24 : 6
-  const ticks = show.ref ? [0, 2, 4, 6, 10, 15, 20, 24] : LAYER_VALUES
+  const xMax = show.pub ? 32 : show.ref ? 24 : 6
+  const ticks = useMemo(() => {
+    const s = new Set<number>([0, 2, 4, 6])
+    if (show.ref) [10, 15, 20, 24].forEach((v) => s.add(v))
+    if (show.pub) [1, 7, 17, 32].forEach((v) => s.add(v))
+    return [...s].sort((a, b) => a - b)
+  }, [show.ref, show.pub])
 
   return (
     <section className={cn('glass flex flex-col gap-3 p-4', controlTarget === 'chart' && 'ring-2 ring-cyan')} aria-labelledby="chart-h">
       <h2 id="chart-h" className="text-sm font-medium text-text">{t.data.chart}</h2>
       <div role="group" aria-label={t.data.seriesToggle} className="flex flex-wrap gap-1.5">
-        {(['sim', 'real', 'ref'] as SeriesKey[]).map((k) => (
+        {(['sim', 'real', 'ref', 'pub'] as SeriesKey[]).map((k) => (
           <button
             key={k}
             type="button"
@@ -165,6 +170,9 @@ function SignalChart({ show, setShow }: { show: Record<SeriesKey, boolean>; setS
             {show.ref && (
               <Line data={REFERENCE_DATA.map((d) => ({ layers: d.layers, dbm: d.dbm }))} dataKey="dbm" name={t.data.series.ref} stroke={SERIES_COLOR.ref} strokeDasharray="4 3" strokeWidth={1.6} dot={{ r: 3, fill: 'var(--bg)' }} isAnimationActive />
             )}
+            {show.pub && (
+              <Line data={PUBLISHED_BOROS.map((d) => ({ layers: d.layers, dbm: d.dbm }))} dataKey="dbm" name={t.data.series.pub} stroke={SERIES_COLOR.pub} strokeDasharray="6 3" strokeWidth={2} dot={{ r: 4, fill: 'var(--bg)', strokeWidth: 2 }} isAnimationActive />
+            )}
             {show.real && real.length > 0 && (
               <Line data={real} dataKey="dbm" name={t.data.series.real} stroke={SERIES_COLOR.real} strokeWidth={2} dot={{ r: 4, fill: 'var(--bg)', strokeWidth: 2 }} isAnimationActive />
             )}
@@ -180,6 +188,14 @@ function SignalChart({ show, setShow }: { show: Record<SeriesKey, boolean>; setS
           <p className="font-medium text-warn">{t.data.refNote}</p>
           <p className="text-muted">{t.data.refDetail}</p>
           <p className="text-muted">{t.data.refSource}</p>
+        </div>
+      )}
+      {show.pub && (
+        <div className="flex flex-col gap-1 rounded-xl border border-ok/25 bg-ok/5 p-3 text-[12px] leading-relaxed">
+          <p className="font-medium text-ok">{t.data.pubNote}</p>
+          <p className="text-muted">{t.data.pubBoros}</p>
+          <p className="text-muted">{t.data.pubCalifornia}</p>
+          <p className="text-muted">{t.data.pubSource}</p>
         </div>
       )}
     </section>
@@ -310,7 +326,7 @@ function MaterialLosses({ t }: { t: Dict }) {
 
 export function DataPanel() {
   const { t } = useLab()
-  const [show, setShow] = useState<Record<SeriesKey, boolean>>({ sim: true, real: true, ref: false })
+  const [show, setShow] = useState<Record<SeriesKey, boolean>>({ sim: true, real: true, ref: false, pub: true })
   return (
     <div className="flex flex-col gap-4">
       <SignalChart show={show} setShow={setShow} />

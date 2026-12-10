@@ -126,6 +126,31 @@ export const REFERENCE_DATA: ReadonlyArray<{ layers: number; dbm: number }> = [
   { layers: 24, dbm: -63.9 },
 ]
 
+/**
+ * Published real measurements (Boroš & Lenko 2019, Table 3) used ONLY as a
+ * labelled reference overlay. Aluminium foil wrapped around a Cisco router
+ * antenna, HP notebook + inSSIDer, 2.6 m. Baseline −30 dBm (0 layers).
+ * The biggest drop comes with the first layer (30 of 32 dB); later layers
+ * add nothing — the same "first layer matters most" pattern the paper
+ * expects. Source: Transportation Research Procedia 40 (2019), 1266–1272.
+ */
+export const PUBLISHED_BOROS: ReadonlyArray<{ layers: number; dbm: number }> = [
+  { layers: 0, dbm: -30 },
+  { layers: 1, dbm: -60 },
+  { layers: 2, dbm: -62 },
+  { layers: 7, dbm: -62 },
+  { layers: 17, dbm: -62 },
+  { layers: 32, dbm: -62 },
+]
+
+/**
+ * California State Science Fair 2017 (Sirles, project J1423): a flat foil
+ * sheet half an inch in front of the router weakened the signal by 14.7 dB
+ * (measured at ~3.05 m, 3 readings per material). A single attenuation value,
+ * not a layer series, so it is shown as a note, never as a plotted point.
+ */
+export const PUBLISHED_CALIFORNIA_DB = 14.7
+
 /** Typical building-material losses at 2.4 GHz (CWNA study guide). */
 export const BUILDING_LOSSES = [
   { key: 'drywall', db: 3 },
