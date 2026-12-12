@@ -40,9 +40,12 @@ type Gap = {
  * where the foil cannot seal against the router body, the overlap seam, and
  * a wrinkle — plus a small marker and a DOM label at each gap.
  *
- * The jets are the visual half of the paper's central point: a sealed sheet
- * would block ~155 dB, but a 1 mm gap alone caps the shielding at ~36 dB,
- * so what reaches the laptop is set by the gaps, not by the metal. As layers
+ * The jets are the visual half of the paper's central point: absorption
+ * inside the metal is ~83 dB in theory (not an expected phone reading),
+ * while one ideal 1 mm gap corresponds to ~36 dB by the aperture rule
+ * (a design approximation, not a forecast), so what reaches the laptop is
+ * set by reflection, leakage, diffraction and antenna detuning together.
+ * As layers
  * grow the main waves weaken and the jets — the leaked signal — dominate.
  */
 export function Leaks() {

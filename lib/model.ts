@@ -59,12 +59,15 @@ export const DBM_STRONG = -30
 export const DBM_WEAK = -90
 
 /**
- * Leakage physics (from the paper's theory section) — what the leak visualiser compares.
- * A sealed foil sheet would block ~155 dB (absorption A ≈ 83 dB + reflection R ≈ 72 dB),
- * but a 1 mm gap alone caps the shielding at ~36 dB (aperture rule SE ≈ 20·log10(λ/2d)),
- * so what reaches the laptop is set by the gaps, not by the metal.
+ * Leakage physics (from the revised paper's theory section) — what the leak
+ * visualiser compares. Absorption inside the metal alone is ≈83 dB in theory;
+ * that is NOT an expected phone reading, and the old SE = A + R total
+ * was removed from the paper, so it is not shown here either. The aperture
+ * rule (≈36 dB for one ideal 1 mm gap) is a design approximation for a single
+ * ideal aperture in a sealed plane sheet — again, not a phone-reading forecast.
+ * What reaches the laptop is set by reflection, leakage through gaps, edge
+ * diffraction, antenna pattern change and detuning together.
  */
-export const SEALED_TOTAL_DB = 155
 export const ABSORPTION_DB = 83
 export const REFLECTION_DB = 72
 export const APERTURE_1MM_DB = 36

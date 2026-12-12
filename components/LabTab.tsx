@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowRight, Check, Minus, Plus, RotateCcw, SlidersHorizontal, Activity, Repeat } from 'lucide-react'
 import { useLab } from '@/lib/lab-store'
 import { fmtSigned } from '@/lib/ar'
-import { APERTURE_1MM_DB, MAX_LAYERS, READINGS_PER_LAYER, SEALED_TOTAL_DB, attenuation, average, signalZone } from '@/lib/model'
+import { ABSORPTION_DB, APERTURE_1MM_DB, MAX_LAYERS, READINGS_PER_LAYER, attenuation, average, signalZone } from '@/lib/model'
 import { cn } from '@/lib/utils'
 import { Gauge } from './Gauge'
 import { Btn } from './lab/Btn'
@@ -34,7 +34,7 @@ function ProgressRing({ value }: { value: number }) {
   )
 }
 
-/** One bar of the theory-vs-reality comparison (all bars share the sealed-sheet scale). */
+/** One bar of the theory-vs-reality comparison (all bars share the absorption-theory scale). */
 function LeakBar({ label, value, barClass }: { label: string; value: number; barClass: string }) {
   const shown = value % 1 === 0 ? String(value) : value.toFixed(1)
   return (
@@ -46,7 +46,7 @@ function LeakBar({ label, value, barClass }: { label: string; value: number; bar
       <div className="h-2.5 overflow-hidden rounded-full bg-surface-2">
         <div
           className={cn('h-full rounded-full transition-all duration-500', barClass)}
-          style={{ width: `${Math.min(100, (value / SEALED_TOTAL_DB) * 100)}%` }}
+          style={{ width: `${Math.min(100, (value / ABSORPTION_DB) * 100)}%` }}
         />
       </div>
     </div>
@@ -96,7 +96,7 @@ export function LabTab() {
           </span>
         </div>
         <p className="text-[12px] text-muted">{t.lab.leaks.toggleHint}</p>
-        <LeakBar label={t.lab.leaks.sealed} value={SEALED_TOTAL_DB} barClass="bg-violet" />
+        <LeakBar label={t.lab.leaks.sealed} value={ABSORPTION_DB} barClass="bg-violet" />
         <LeakBar label={t.lab.leaks.aperture} value={APERTURE_1MM_DB} barClass="bg-warn" />
         <LeakBar label={t.lab.leaks.current} value={attenuation(layers, params)} barClass="bg-cyan" />
         <h3 className="mt-1 text-[12px] font-medium text-muted">{t.lab.leaks.gapsTitle}</h3>
